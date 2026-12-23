@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DPLL Visualiser · Puzzle Hackers</title>
+<style>
+:root{
+  --bg:#f3f5f8; --card:#ffffff; --ink:#1d2430; --muted:#5f6a78; --line:#dfe4ea; --soft:#f6f8fa;
+  --accent:#1F4E79; --accent-ink:#ffffff; --accent-l:#e7eff8; --accent-b:#b6cce4;
+  --green:#2b6b46; --green-l:#e3f2e8; --green-b:#b4d9c2;
+  --red:#b03a2e; --red-l:#fbeae8; --red-b:#efc1bc;
+  --amber:#8a5a00; --amber-l:#fcf1dc; --amber-b:#ecd29d;
+  --purple:#6f5fa3; --purple-l:#f0edf8;
+  --edge:#9ba7b4; --ring:#e0a100;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+[data-theme="dark"]{
+  --bg:#11151b; --card:#192029; --ink:#e4e9ef; --muted:#9aa5b2; --line:#2d3643; --soft:#1e2631;
+  --accent:#6fa8dc; --accent-ink:#0d1620; --accent-l:#1c3046; --accent-b:#2f4f70;
+  --green:#7ccb98; --green-l:#17352a; --green-b:#2c5c43;
+  --red:#f08a7e; --red-l:#3b201e; --red-b:#6a3530;
+  --amber:#e8b860; --amber-l:#382c14; --amber-b:#65501f;
+  --purple:#ab9de0; --purple-l:#2a2541;
+  --edge:#5d6978; --ring:#f2c14e;
+  color-scheme: dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14.5px;line-height:1.5}
+a{color:var(--accent)}
+header{display:flex;align-items:center;gap:12px;padding:12px 22px;border-bottom:1px solid var(--line);background:var(--card)}
+header .brand{font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--accent)}
+header h1{margin:0;font-size:19px}
+header .spacer{flex:1}
+
+
+
+@media (max-width:1000px){.top,}
+
+
+.card h2 .num{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:12px}
+
+textarea{width:100%;flex:1;min-height:160px;resize:vertical;font-family:var(--mono);font-size:13.5px;border:1px solid var(--line);border-radius:8px;padding:9px 11px;color:var(--ink);background:var(--soft)}
+select,input[type=number]{font:inherit;font-size:13.5px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--card);color:var(--ink)}
+textarea:focus,select:focus,input:focus,button:focus-visible{outline:2px solid var(--accent-b);outline-offset:1px}
+button{font:inherit;font-size:13.5px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:7px 13px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent-b)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:650}
+button.big{padding:9px 18px;font-size:14.5px}
+button:disabled{opacity:.4;cursor:default}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+details{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+details summary{cursor:pointer;color:var(--muted);font-size:13px;user-select:none}
+details[open] summary{margin-bottom:8px}
+details .help{font-size:13px;color:var(--muted)}
+details label{display:block;font-size:12.5px;color:var(--muted);margin:8px 0 3px}
+details select{width:100%}
+code{font-family:var(--mono);font-size:12.5px;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.error{color:var(--red);font-size:13px;margin-top:8px;white-space:pre-wrap}
+.statusline{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.badge{font-weight:700;border-radius:999px;padding:2px 11px;font-size:12.5px;letter-spacing:.3px}
+.badge.idle{background:var(--soft);color:var(--muted);border:1px solid var(--line)}
+.badge.run{background:var(--accent-l);color:var(--accent)}
+.badge.sat{background:var(--green-l);color:var(--green)}
+.badge.unsat{background:var(--red-l);color:var(--red)}
+.stepno{color:var(--muted);font-size:13px}
+.counts{color:var(--muted);font-size:12.5px;margin-left:auto}
+.counts b{color:var(--ink);font-variant-numeric:tabular-nums}
+.explain{flex:none;border-radius:12px;padding:12px 16px;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--accent);font-size:15.5px;min-height:96px}
+.explain.k-propagate{border-left-color:var(--amber)} .explain.k-conflict{border-left-color:var(--red)}
+.explain.k-sat{border-left-color:var(--green)} .explain.k-backtrack{border-left-color:var(--purple)}
+.explain .kind{display:block;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:3px;color:var(--accent)}
+.explain.k-propagate .kind{color:var(--amber)} .explain.k-conflict .kind{color:var(--red)}
+.explain.k-sat .kind{color:var(--green)} .explain.k-backtrack .kind{color:var(--purple)}
+.speed{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}
+.keys{color:var(--muted);font-size:12px;margin-top:8px}
+kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;background:var(--card)}
+
+
+.cl{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line)}
+.cl:last-child{border-bottom:none}
+.cl .cid{font-family:var(--mono);font-size:12px;color:var(--muted);min-width:38px}
+.cl .lits{flex:1;min-width:0;line-height:1.9}
+.cl .tag{font-size:12px;color:var(--muted);white-space:nowrap}
+.cl.sat .lits{opacity:.45}
+.cl.unit{background:var(--amber-l)} .cl.unit .tag{color:var(--amber);font-weight:650}
+.cl.conf{background:var(--red-l)} .cl.conf .tag{color:var(--red);font-weight:700}
+.cl.focus{box-shadow:inset 3px 0 0 var(--accent)}
+.or{color:var(--muted);margin:0 3px;opacity:.7}
+.lit{display:inline-block;font-weight:650;padding:0 7px;border-radius:6px;border:1px solid var(--line);background:var(--card);white-space:nowrap;font-size:13.5px}
+.lit.t{background:var(--green-l);border-color:var(--green-b);color:var(--green)}
+.lit.f{background:var(--red-l);border-color:var(--red-b);color:var(--red);text-decoration:line-through}
+.lit.plain{background:var(--accent-l);border-color:var(--accent-b);color:var(--accent)}
+.toggle{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px;margin:-4px 0 10px}
+.toggle input{accent-color:var(--accent)}
+
+.trail{display:flex;flex-direction:column;gap:6px}
+.lvl{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.lvl .ln{font-size:12px;color:var(--muted);min-width:58px}
+.tchip{display:inline-flex;align-items:center;gap:4px;border-radius:6px;padding:0 7px;font-weight:650;font-size:13px;border:1px solid}
+.tchip.dec{background:var(--accent-l);border-color:var(--accent-b);color:var(--accent)}
+.tchip.prop{background:var(--amber-l);border-color:var(--amber-b);color:var(--amber)}
+.tchip small{font-weight:500;opacity:.8;font-size:10.5px}
+.muted{color:var(--muted)}
+.model{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.model .lit{margin:2px 2px;text-decoration:none}
+.keyline{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:10px}
+.keyline span{display:inline-flex;align-items:center;gap:5px}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block;border:2px solid}
+.clauses{border:1px solid var(--line);border-radius:8px}
+
+html,body{height:100%}
+body{display:flex;flex-direction:column}
+header{flex:none}
+.bar{flex:none;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 22px;background:var(--card);border-bottom:1px solid var(--line)}
+.bar input[type=range]{flex:1;min-width:140px;accent-color:var(--accent)}
+.bar .sep{width:1px;height:24px;background:var(--line);margin:0 4px}
+.main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:14px;padding:14px 22px 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;min-height:0}
+.card h2{margin:0;font-size:15px;display:flex;align-items:center;gap:8px}
+.card .desc{color:var(--muted);font-size:13px;margin:3px 0 10px}
+.treecard{display:flex;flex-direction:column}
+.treebox{flex:1;min-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--soft)}
+.side{display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:-2px -2px 10px}
+.tab{border:none;background:none;border-radius:8px 8px 0 0;padding:7px 14px;color:var(--muted);font-weight:600;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab:focus{outline:none}
+.dlab{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
+select.wide{width:100%}
+#bStart,#bEnd{padding:4px 10px;font-size:17px;line-height:1.4}
+.tab:focus-visible{outline:2px solid var(--accent-b)}
+.main>*{min-width:0}
+.tab.on{color:var(--accent);border-bottom-color:var(--accent)}
+.tab:hover:not(.on){color:var(--ink)}
+.panelcard{flex:1;display:flex;flex-direction:column}
+.panel{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}
+.panel[hidden]{display:none}
+.trailcard{flex:none;max-height:32%;overflow:auto}
+@media (max-width:1050px){
+  html,body{height:auto}
+  .main{grid-template-columns:1fr}
+  .treebox{height:460px;flex:none}
+  .panel{max-height:520px}
+  .trailcard{max-height:none}
+}
+/* svg */
+.edge{stroke:var(--edge);stroke-width:1.5}
+.elab rect{fill:var(--card);stroke:var(--accent-b)}
+.elab text{fill:var(--accent);font-weight:700}
+.blab{fill:var(--accent);font-weight:700}
+.node{stroke-width:2.3}
+.node.open{fill:var(--accent-l);stroke:var(--accent)}
+.node.conflict{fill:var(--red-l);stroke:var(--red)}
+.node.failed{fill:var(--purple-l);stroke:var(--purple)}
+.node.sat{fill:var(--green-l);stroke:var(--green)}
+.mark{font-weight:700}
+.mark.conflict{fill:var(--red)} .mark.sat{fill:var(--green)}
+.ring{fill:none;stroke:var(--ring);stroke-width:2.6}
+.plits{fill:var(--amber);font-weight:650}
+.dlits{fill:var(--accent);font-weight:700}
+.now{fill:var(--ring);opacity:.3}
+.callout rect{fill:var(--ring);stroke:none;opacity:.95}
+.callout text{fill:#1d1600;font-weight:700}
+svg text{font-family:var(--sans)}
+/* help dialog */
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);max-width:640px;padding:20px 24px}
+dialog::backdrop{background:rgba(10,14,20,.45)}
+dialog h3{margin:0 0 6px}
+dialog ol{padding-left:20px;margin:8px 0}
+dialog li{margin:5px 0}
+.privacy{font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:10px;margin-top:14px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="brand">Puzzle Hackers</div>
+    <h1>DPLL Visualiser</h1>
+  </div>
+  <span class="spacer"></span>
+  <button id="helpBtn">How it works</button>
+  <button id="setBtn" title="Branching order and first value">⚙ Settings</button>
+  <button id="themeBtn" title="Switch between light and dark mode">Dark mode</button>
+</header>
+
+<div class="bar" role="toolbar" aria-label="Step controls">
+  <span class="badge idle" id="badge">Not run yet</span>
+  <span class="stepno" id="stepno"></span>
+  <span class="sep"></span>
+  <button id="bStart" title="First step (Home)" aria-label="First step">⏮</button>
+  <button id="bPrev" title="Previous step (left arrow)">◀ Back</button>
+  <button class="primary" id="bPlay" title="Play or pause (space)">▶ Play</button>
+  <button id="bNext" title="Next step (right arrow)">Next ▶</button>
+  <button id="bEnd" title="Last step (End)" aria-label="Last step">⏭</button>
+  <input type="range" id="slider" min="0" max="0" value="0" aria-label="Step">
+  <label class="speed" for="speed">Speed
+    <select id="speed">
+      <option value="3000">Very slow</option>
+      <option value="2000" selected>Slow</option>
+      <option value="1000">Normal</option>
+      <option value="500">Fast</option>
+    </select>
+  </label>
+  <span class="sep"></span>
+  <span class="counts" id="counts" style="margin-left:0"></span>
+</div>
+
+<div class="main">
+  <section class="card treecard">
+    <h2>Search tree</h2>
+    <p class="desc">Each decision splits the tree: <b>left = T</b>, <b>right = F</b>. A dashed line going straight down is a forced assignment. The yellow ring and label show where DPLL is now and what it just did.</p>
+    <div class="treebox" id="treebox"><svg id="tree" width="10" height="10"></svg></div>
+    <div class="keyline">
+      <span><i class="dot" style="border-color:var(--accent);background:var(--accent-l)"></i>still searching</span>
+      <span><i class="dot" style="border-color:var(--red);background:var(--red-l)"></i>conflict ✕</span>
+      <span><i class="dot" style="border-color:var(--purple);background:var(--purple-l)"></i>both values failed</span>
+      <span><i class="dot" style="border-color:var(--green);background:var(--green-l)"></i>model found ✓</span>
+      <span><span style="color:var(--amber);font-weight:650">q = T C1</span> forced by clause C1</span>
+    </div>
+  </section>
+
+  <section class="side">
+    <div class="explain" id="explain" aria-live="polite"><span class="kind" id="kind">Start here</span><span id="msg">Choose an example in the Formula tab and press <b>Run DPLL</b>.</span></div>
+
+    <div class="card panelcard">
+      <div class="tabs" role="tablist">
+        <button class="tab" id="tabFormula" role="tab">Formula</button>
+        <button class="tab" id="tabClauses" role="tab">Clauses</button>
+      </div>
+
+      <div class="panel" id="pFormula">
+        <div class="row" style="margin-bottom:8px">
+          <select id="preset" class="grow"><option value="">Choose an example…</option></select>
+          <button id="fileBtn" title="Open a .cnf file from your computer">Open file</button>
+          <button id="randOpen" title="Make a random formula with 3 literals per clause">Random</button>
+          <input id="file" type="file" accept=".cnf,.txt,.dimacs" hidden>
+        </div>
+        <textarea id="input" spellcheck="false" aria-label="Formula" placeholder="Type a formula in CNF, one clause per line, for example:&#10;p -q r&#10;-p q"></textarea>
+        <div class="row" style="margin-top:10px">
+          <button class="primary big" id="runBtn">Run DPLL</button>
+        </div>
+        <div class="error" id="err"></div>
+        <details>
+          <summary>How to write a formula</summary>
+          <div class="help">
+            Each line is one clause; the literals on a line are joined by "or". For example, <code>p -q r</code> means p ∨ ¬q ∨ r.
+            Write a negation as <code>-p</code> (or <code>~p</code>, <code>!p</code>, <code>¬p</code>). Atoms can be names such as <code>p</code>, <code>x1</code> or <code>A_red</code>.
+            Lines starting with <code>#</code> are comments. DIMACS files from PySAT (with a <code>p cnf</code> header and a <code>0</code> after each clause) also work.
+          </div>
+        </details>
+      </div>
+
+      <div class="panel" id="pClauses" hidden>
+        <p class="desc" style="margin-top:0"><span class="lit t">true</span> <span class="lit f">false</span> <span class="lit">not set yet</span>. A clause is satisfied as soon as one literal is true.</p>
+        <label class="toggle"><input type="checkbox" id="hideSat"> Hide satisfied clauses</label>
+        <div class="clauses" id="clauses"></div>
+      </div>
+    </div>
+
+    <div class="card trailcard">
+      <h2>Assignment so far</h2>
+      <p class="desc"><span class="tchip dec">p = T</span> decision &nbsp; <span class="tchip prop">q = T <small>C1</small></span> forced by clause C1</p>
+      <div class="trail" id="trail"></div>
+      <div class="model" id="model" hidden></div>
+    </div>
+  </section>
+</div>
+
+<dialog id="settings">
+  <h3>Settings</h3>
+  <p class="muted" style="margin:0 0 6px">These decide how DPLL makes a decision step. Changing them reruns the current formula.</p>
+  <label class="dlab" for="order">Which atom does DPLL decide on next?</label>
+  <select id="order" class="wide">
+    <option value="alpha">The first unassigned atom, in name order</option>
+    <option value="appear">The first unassigned atom, in the order it appears</option>
+    <option value="freq">The atom that occurs most often in unsatisfied clauses</option>
+  </select>
+  <label class="dlab" for="first">Which value does it try first?</label>
+  <select id="first" class="wide">
+    <option value="T">T (true) first</option>
+    <option value="F">F (false) first</option>
+  </select>
+  <div class="row" style="justify-content:flex-end;margin-top:16px"><button id="setCancel">Cancel</button><button class="primary" id="setApply">Apply and rerun</button></div>
+</dialog>
+
+<dialog id="random">
+  <h3>Random formula</h3>
+  <p class="muted" style="margin:0 0 6px">Makes a random CNF formula with 3 literals in every clause and runs DPLL on it.</p>
+  <div class="row" style="margin-top:10px">
+    <label class="dlab" style="margin:0">Atoms <input id="rn" type="number" min="3" max="60" value="10" style="width:76px;margin-left:6px"></label>
+    <label class="dlab" style="margin:0 0 0 14px">Clauses <input id="rm" type="number" min="1" max="400" value="42" style="width:82px;margin-left:6px"></label>
+  </div>
+  <div class="row" style="justify-content:flex-end;margin-top:16px"><button id="randCancel">Cancel</button><button class="primary" id="randBtn">Make and run</button></div>
+</dialog>
+
+<dialog id="help">
+  <h3>How DPLL searches</h3>
+  <p class="muted" style="margin:0">DPLL looks for a valuation that makes every clause true. It repeats three moves:</p>
+  <ol>
+    <li><b>Unit propagation.</b> If every literal of a clause is false except one, that last literal must be true. DPLL sets it without a decision.</li>
+    <li><b>Decision.</b> If nothing is forced, DPLL chooses an atom and assigns it a value. Each decision step splits the search tree into two branches.</li>
+    <li><b>Conflict and backtracking.</b> If a clause becomes completely false, the current decisions cannot lead to a model. DPLL undoes the latest decision and tries the other value; if both values fail, it goes back one more level.</li>
+  </ol>
+  <p class="muted">The search ends with <b>SAT</b> when every clause is true, or with <b>UNSAT</b> when every branch has ended in a conflict.</p>
+  <p class="privacy">This page runs entirely in your browser. Nothing you type or open is sent anywhere, and it works without an internet connection.</p>
+  <div class="row" style="justify-content:flex-end"><button class="primary" id="helpClose">Got it</button></div>
+</dialog>
+
+<script>
+"use strict";
+// ------------------------------------------------------------------ parsing
+function parseCNF(text){
+  const names = [], index = new Map();
+  const clauses = [];
+  let numericOnly = true;
+  function atomOf(name, lineNo){
+    if(!/^[A-Za-z_][A-Za-z0-9_']*$|^[0-9]+$/.test(name))
+      throw new Error(`Line ${lineNo}: "${name}" is not a valid atom name.`);
+    if(/^0+$/.test(name)) throw new Error(`Line ${lineNo}: 0 cannot be an atom.`);
+    if(!/^[0-9]+$/.test(name)) numericOnly = false;
+    const key = /^[0-9]+$/.test(name) ? String(parseInt(name, 10)) : name;
+    if(!index.has(key)){ index.set(key, names.length + 1); names.push(key); }
+    return index.get(key);
+  }
+  function literal(tok, lineNo){
+    let neg = false;
+    while(/^[-~!¬]/.test(tok)){ neg = !neg; tok = tok.slice(1); }
+    if(tok === "") throw new Error(`Line ${lineNo}: a negation sign has no atom.`);
+    const a = atomOf(tok, lineNo);
+    return neg ? -a : a;
+  }
+  const lines = text.split(/\r?\n/);
+  const isDimacs = lines.some(l => /^\s*p\s+cnf\b/i.test(l)) ||
+                   lines.some(l => /^[\s\-0-9]+$/.test(l) && /(^|\s)0\s*$/.test(l));
+  if(isDimacs){
+    let current = [];
+    lines.forEach((raw, i) => {
+      const line = raw.trim();
+      if(line === "" || /^c(\s|$)/i.test(line) || /^%/.test(line) || /^p\s+cnf/i.test(line)) return;
+      for(const tok of line.split(/\s+/)){
+        if(tok === "0"){ clauses.push(current); current = []; }
+        else current.push(literal(tok, i + 1));
+      }
+    });
+    if(current.length) clauses.push(current);
+  } else {
+    lines.forEach((raw, i) => {
+      const line = raw.replace(/#.*$/, "").trim();
+      if(line === "") return;
+      for(let part of line.split(/[;∧&]/)){
+        part = part.replace(/[()]/g, " ").replace(/∨|\|/g, " ").replace(/\b(or|OR)\b/g, " ").trim();
+        if(part === "") continue;
+        if(part === "□" || part === "[]"){ clauses.push([]); continue; }
+        clauses.push(part.split(/[\s,]+/).filter(Boolean).map(t => literal(t, i + 1)));
+      }
+    });
+  }
+  const clean = clauses.map(c => [...new Set(c)]);
+  if(clean.length === 0) throw new Error("The formula has no clauses.");
+  return {names, clauses: clean, numeric: numericOnly};
+}
+
+// ------------------------------------------------------------------ DPLL with a recorded trace
+// Every assignment becomes a node of the search tree:
+//   a decision node hangs below its branch point, on the left for T and on the right for F;
+//   a node set by unit propagation hangs straight below the node before it.
+const CAP = 6000;
+function runDPLL(cnf, opts){
+  const n = cnf.names.length, C = cnf.clauses, m = C.length;
+  const val = new Int8Array(n + 1);
+  const trail = [];
+  const events = [], nodes = [];
+  let decisions = 0, props = 0, conflicts = 0, truncated = false;
+  const TRUNC = {};
+
+  const order = [...Array(n).keys()].map(i => i + 1);
+  if(opts.order === "alpha"){
+    const collator = new Intl.Collator(undefined, {numeric: true, sensitivity: "base"});
+    order.sort((a, b) => collator.compare(cnf.names[a-1], cnf.names[b-1]));
+  }
+  const litVal = l => { const v = val[Math.abs(l)]; return v === 0 ? 0 : (l > 0 ? v : -v); };
+  function push(ev){
+    if(events.length >= CAP) throw TRUNC;
+    ev.trail = trail.map(t => [t.lit, t.level, t.reason]);
+    ev.stats = {decisions, props, conflicts};
+    events.push(ev);
+  }
+  function newNode(parent, kind, lit, clause){
+    const nd = {id: nodes.length, parent, kind, lit, clause, children: [], status: "open",
+                depth: parent === null ? 0 : nodes[parent].depth + 1, born: events.length, closed: null};
+    nodes.push(nd);
+    if(parent !== null) nodes[parent].children.push(nd.id);
+    return nd;
+  }
+  function assign(lit, level, reason){ val[Math.abs(lit)] = lit > 0 ? 1 : -1; trail.push({lit, level, reason}); }
+  function undo(level){ while(trail.length && trail[trail.length-1].level > level) val[Math.abs(trail.pop().lit)] = 0; }
+  function scan(){
+    let allSat = true, unit = null;
+    for(let i = 0; i < m; i++){
+      let sat = false, free = 0, last = 0;
+      for(const l of C[i]){ const v = litVal(l); if(v === 1){ sat = true; break; } if(v === 0){ free++; last = l; } }
+      if(sat) continue;
+      allSat = false;
+      if(free === 0) return {conflict: i};
+      if(free === 1 && unit === null) unit = [i, last];
+    }
+    if(allSat) return {sat: true};
+    return unit ? {unit} : {open: true};
+  }
+  function choose(){
+    const relevant = new Int32Array(n + 1);
+    for(const cl of C){
+      if(cl.some(l => litVal(l) === 1)) continue;
+      for(const l of cl) if(litVal(l) === 0) relevant[Math.abs(l)]++;
+    }
+    if(opts.order === "freq"){
+      let best = 0;
+      for(const v of order) if(relevant[v] > (best ? relevant[best] : 0)) best = v;
+      return best;
+    }
+    for(const v of order) if(relevant[v] > 0) return v;
+    return 0;
+  }
+  // `at` is the node DPLL currently stands on; returns true if a model was found below it
+  function dpll(at, level){
+    let here = at;
+    for(;;){
+      const s = scan();
+      if(s.conflict !== undefined){
+        conflicts++; here.status = "conflict"; here.closed = events.length;
+        push({type: "conflict", node: here.id, clause: s.conflict}); return false;
+      }
+      if(s.sat){ here.status = "sat"; here.closed = events.length; push({type: "sat", node: here.id}); return true; }
+      if(s.unit){
+        const [ci, lit] = s.unit;
+        here = newNode(here.id, "prop", lit, ci);
+        assign(lit, level, ci); props++;
+        push({type: "propagate", node: here.id, clause: ci, lit}); continue;
+      }
+      break;
+    }
+    const v = choose();
+    const first = opts.first === "T" ? v : -v;
+    here.branch = v;
+    for(const lit of [first, -first]){
+      const child = newNode(here.id, "dec", lit, -1);
+      decisions++;
+      assign(lit, level + 1, -1);
+      push({type: "decide", node: child.id, lit, level: level + 1, second: lit !== first});
+      if(dpll(child, level + 1)) return true;
+      undo(level);
+      push({type: "backtrack", node: here.id, lit, both: lit !== first});
+    }
+    here.status = "failed"; here.closed = events.length - 1;
+    return false;
+  }
+
+  const root = newNode(null, "root", 0, -1);
+  push({type: "start", node: 0});
+  let sat = false;
+  try { sat = dpll(root, 0); }
+  catch(e){ if(e !== TRUNC) throw e; truncated = true; }
+  const last = events[events.length - 1];
+  const final = {type: truncated ? "truncated" : (sat ? "result-sat" : "result-unsat"),
+                 node: truncated ? last.node : (sat ? last.node : 0)};
+  final.trail = trail.map(t => [t.lit, t.level, t.reason]);
+  final.stats = {decisions, props, conflicts};
+  events.push(final);
+  return {events, nodes, sat, truncated};
+}
+
+// ------------------------------------------------------------------ tree layout
+// Leaves get consecutive columns. A branch point with only one explored guess keeps an empty
+// column on the other side, so a T branch always goes left and an F branch always goes right.
+function layoutTree(nodes){
+  let col = 0, depth = 0;
+  (function rec(id){
+    const nd = nodes[id];
+    depth = Math.max(depth, nd.depth);
+    const kids = nd.children.map(c => nodes[c]);
+    if(kids.length === 0){ nd.x = col++; return; }
+    if(kids[0].kind === "prop"){ rec(kids[0].id); nd.x = kids[0].x; return; }
+    const tKid = kids.find(k => k.lit > 0), fKid = kids.find(k => k.lit < 0);
+    let left, right;
+    if(tKid){ rec(tKid.id); left = tKid.x; } else { left = col; col += 1; }
+    if(fKid){ rec(fKid.id); right = fKid.x; } else { right = col; col += 1; }
+    nd.x = (left + right) / 2;
+  })(0);
+  return {cols: col, depth};
+}
+
+// ------------------------------------------------------------------ helpers
+const $ = id => document.getElementById(id);
+let CNF = null, RUN = null, LAYOUT = null, step = 0, timer = null;
+
+function esc(s){ return String(s).replace(/[&<>"]/g, ch => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[ch])); }
+function atomName(a){ const nm = CNF.names[a-1]; return CNF.numeric ? "x" + nm : nm; }
+function litText(l){ return (l < 0 ? "¬" : "") + atomName(Math.abs(l)); }
+function chip(l, cls = "plain"){ return `<span class="lit ${cls}">${esc(litText(l))}</span>`; }
+function assignText(l){ return `${esc(atomName(Math.abs(l)))} = ${l > 0 ? "T" : "F"}`; }
+function valuesFrom(trail){
+  const v = new Int8Array(CNF.names.length + 1);
+  for(const [lit] of trail) v[Math.abs(lit)] = lit > 0 ? 1 : -1;
+  return v;
+}
+const collator = new Intl.Collator(undefined, {numeric: true, sensitivity: "base"});
+
+// ------------------------------------------------------------------ explanation of a step
+function describe(ev){
+  const C = i => `<b>C${i + 1}</b>`;
+  switch(ev.type){
+    case "start": return ["Start", "Nothing is assigned yet. DPLL first checks whether some clause forces a value."];
+    case "propagate": return ["Forced move (unit propagation)",
+      `In clause ${C(ev.clause)} every literal except ${chip(ev.lit)} is already false, so ${chip(ev.lit)} must be true. DPLL sets <b>${assignText(ev.lit)}</b> without a decision and moves one step down.`];
+    case "conflict": return ["Conflict",
+      `Every literal of clause ${C(ev.clause)} is now false, so this clause cannot be satisfied. The decisions on this path cannot lead to a model.`];
+    case "decide": return ev.second
+      ? ["Decision, second value", `The first value failed, so DPLL tries the other value: <b>${assignText(ev.lit)}</b>, going ${ev.lit > 0 ? "left" : "right"}.`]
+      : ["Decision", `No clause forces anything, so DPLL makes a decision: <b>${assignText(ev.lit)}</b>, going ${ev.lit > 0 ? "left (T)" : "right (F)"}.`];
+    case "backtrack": return ev.both
+      ? ["Backtrack", `Both values of <b>${esc(atomName(Math.abs(ev.lit)))}</b> have failed. DPLL climbs back up to the decision before it.`]
+      : ["Backtrack", `DPLL undoes <b>${assignText(ev.lit)}</b> and everything that followed it, and climbs back to that decision.`];
+    case "sat": return ["Model found", "Every clause is now satisfied."];
+    case "result-sat": return ["Result: SAT",
+      `The formula is satisfiable. DPLL needed ${ev.stats.decisions} decision${ev.stats.decisions === 1 ? "" : "s"} and hit ${ev.stats.conflicts} conflict${ev.stats.conflicts === 1 ? "" : "s"}. The model is shown under <b>Assignment so far</b>.`];
+    case "result-unsat": return ["Result: UNSAT",
+      "Every branch ends in a conflict, so no valuation satisfies the formula. The finished tree is a proof of this."];
+    case "truncated": return ["Stopped",
+      `The search needed more than ${CAP} steps, which is too long to show step by step. Try a smaller formula or another option.`];
+  }
+  return ["", ""];
+}
+function kindClass(ev){
+  if(ev.type === "result-sat" || ev.type === "sat") return "sat";
+  if(ev.type === "result-unsat" || ev.type === "conflict") return "conflict";
+  return ev.type;
+}
+
+// ------------------------------------------------------------------ search tree
+function renderTree(ev){
+  const nodes = RUN.nodes, N = nodes.length;
+  const big = N > 150, mid = N > 40 && !big;
+  const maxLen = Math.max(...CNF.names.map((_, i) => atomName(i + 1).length));
+  const dx = big ? 24 : mid ? Math.max(62, 6.4 * (maxLen + 4) + 30) : Math.max(110, 7.6 * (maxLen + 4) + 52);
+  const dy = big ? 30 : mid ? 48 : 64;
+  const r = big ? 5 : mid ? 8 : 12;
+  const box = $("treebox");
+  const pad = big ? 20 : 56;
+  const W = Math.max(pad * 2 + (LAYOUT.cols - 1) * dx, box.clientWidth - 4);
+  const H = pad * 2 + LAYOUT.depth * dy;
+  const off = (W - (pad * 2 + (LAYOUT.cols - 1) * dx)) / 2;
+  const X = nd => pad + off + nd.x * dx, Y = nd => pad + nd.depth * dy;
+  let edges = "", labels = "", dots = "";
+  const fs = mid ? 11 : 12.5;
+  const nowId = ev.node ?? -1, nowShow = ["decide", "propagate", "conflict"].includes(ev.type);
+  // a yellow highlight behind the label of the assignment made in this step
+  const hl = (nd, x, y, len) => nd.id === nowId && nowShow
+    ? `<rect class="now" x="${x - 4}" y="${y - (mid ? 9 : 11)}" width="${len * fs * 0.62 + 10}" height="${mid ? 18 : 22}" rx="6"/>` : "";
+  for(const nd of nodes){
+    if(nd.born > step) continue;
+    if(RUN.truncated && nd.born >= RUN.events.length - 1) continue;
+    if(nd.parent !== null){
+      const p = nodes[nd.parent];
+      const dashed = nd.kind === "prop" ? ' stroke-dasharray="5 4"' : "";
+      edges += `<line class="edge" x1="${X(p)}" y1="${Y(p)}" x2="${X(nd)}" y2="${Y(nd)}"${dashed}/>`;
+      if(!big){
+        const mx = (X(p) + X(nd)) / 2, my = (Y(p) + Y(nd)) / 2;
+        const t = assignText(nd.lit).replace(/&amp;/g, "&");
+        if(nd.kind === "dec"){
+          const tf = nd.lit > 0 ? "T" : "F";
+          labels += `<g class="elab"><rect x="${mx - 10}" y="${my - 10}" width="20" height="20" rx="10"/>` +
+                    `<text x="${mx}" y="${my + 4.5}" text-anchor="middle" font-size="12">${tf}</text></g>`;
+          labels += hl(nd, X(nd) + r + 5, Y(nd), t.length) +
+                    `<text class="dlits" x="${X(nd) + r + (mid ? 5 : 7)}" y="${Y(nd) + 4}" font-size="${fs}">${esc(t)}</text>`;
+        } else {
+          labels += hl(nd, mx + 6, my, t.length + (mid ? 0 : 3)) +
+                    `<text class="plits" x="${mx + (mid ? 6 : 8)}" y="${my + 4}" font-size="${fs}">${esc(t)}` +
+                    (mid ? "" : `<tspan font-size="10.5" font-weight="500" dx="4">C${nd.clause + 1}</tspan>`) + `</text>`;
+        }
+      }
+    }
+    if(!big && !mid && nd.branch && nd.children.some(c => nodes[c].kind === "dec" && nodes[c].born <= step)){
+      labels += `<text class="blab" x="${X(nd) - r - (nd.id === (ev.node ?? -1) ? 14 : 8)}" y="${Y(nd) + 4.5}" text-anchor="end" font-size="${mid ? 11.5 : 13}">${mid ? "" : "decision on "}${esc(atomName(nd.branch))}</text>`;
+    }
+    const closed = nd.closed !== null && nd.closed <= step;
+    const st = closed ? nd.status : "open";
+    const tip = nd.kind === "root" ? "start" : (nd.kind === "dec" ? "decision " : "forced by C" + (nd.clause + 1) + ": ") + assignText(nd.lit).replace(/&amp;/g, "&");
+    dots += `<g><title>${esc(tip)}</title><circle class="node ${st}" cx="${X(nd)}" cy="${Y(nd)}" r="${nd.kind === "root" ? r * 0.8 : r}"/>`;
+    if(st === "conflict" || st === "sat")
+      dots += `<text class="mark ${st}" x="${X(nd)}" y="${Y(nd) + r * 0.42}" text-anchor="middle" font-size="${r * 1.15}">${st === "sat" ? "✓" : "✕"}</text>`;
+    dots += `</g>`;
+  }
+  const cur = ev.node !== null && ev.node !== undefined ? nodes[ev.node] : null;
+  if(cur) dots += `<circle class="ring" cx="${X(cur)}" cy="${Y(cur)}" r="${r + 6}"/>`;
+  let callout = "";
+  if(cur && big){
+    const name = l => atomName(Math.abs(l)) + " = " + (l > 0 ? "T" : "F");
+    const tx = {decide: ev.lit ? "decision: " + name(ev.lit) : "",
+                propagate: ev.lit ? name(ev.lit) + ", forced by C" + (ev.clause + 1) : "",
+                conflict: "conflict: C" + (ev.clause + 1) + " is false",
+                backtrack: ev.lit ? "back here: undo " + name(ev.lit) : "",
+                sat: "model found"}[ev.type] || "";
+    if(tx){
+      const w = 16 + tx.length * 7.1, cx = X(cur) + r + 14, cy = Y(cur);
+      callout = `<g class="callout"><rect x="${cx}" y="${cy - 12}" width="${w}" height="24" rx="12"/>` +
+                `<text x="${cx + w / 2}" y="${cy + 4.5}" text-anchor="middle" font-size="12.5">${esc(tx)}</text></g>`;
+    }
+  }
+  if(!big) labels += `<text x="${X(nodes[0])}" y="${Y(nodes[0]) - r - 8}" text-anchor="middle" font-size="12" fill="var(--muted)">start</text>`;
+  const svg = $("tree");
+  svg.setAttribute("width", W); svg.setAttribute("height", H);
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = edges + labels + dots + callout;
+  if(cur){
+    const x = X(cur), y = Y(cur);
+    if(x < box.scrollLeft + 60 || x > box.scrollLeft + box.clientWidth - 60) box.scrollLeft = x - box.clientWidth / 2;
+    if(y < box.scrollTop + 40 || y > box.scrollTop + box.clientHeight - 60) box.scrollTop = y - box.clientHeight / 2;
+  }
+}
+
+// ------------------------------------------------------------------ clauses and assignment
+function renderClauses(ev, vals){
+  const hide = $("hideSat").checked;
+  const focus = (ev.type === "propagate" || ev.type === "conflict") ? ev.clause : -1;
+  const litV = l => { const v = vals[Math.abs(l)]; return v === 0 ? 0 : (l > 0 ? v : -v); };
+  const LIMIT = 600;
+  let html = "", shown = 0;
+  CNF.clauses.forEach((cl, i) => {
+    const vs = cl.map(litV);
+    const satBy = cl.find((l, k) => vs[k] === 1);
+    const free = vs.filter(v => v === 0).length;
+    let cls = "", tag = "";
+    if(satBy !== undefined){ cls = "sat"; tag = "satisfied"; }
+    else if(free === 0){ cls = "conf"; tag = "all false: conflict"; }
+    else if(free === 1){ cls = "unit"; tag = "one literal left: forced"; }
+    if(hide && cls === "sat" && i !== focus) return;
+    if(shown >= LIMIT && i !== focus) return;
+    shown++;
+    const lits = cl.length
+      ? cl.map((l, k) => chip(l, vs[k] === 1 ? "t" : vs[k] === -1 ? "f" : "")).join('<span class="or">∨</span>')
+      : '<span class="muted">□ (empty clause)</span>';
+    html += `<div class="cl ${cls}${i === focus ? " focus" : ""}" id="cl${i}"><span class="cid">C${i + 1}</span><span class="lits">${lits}</span><span class="tag">${tag}</span></div>`;
+  });
+  if(hide && shown === 0) html = `<div class="cl"><span class="muted">Every clause is satisfied: nothing is left to solve.</span></div>`;
+  if(CNF.clauses.length > LIMIT) html += `<div class="cl"><span class="muted">Showing the first ${LIMIT} clauses.</span></div>`;
+  $("clauses").innerHTML = html;
+  if(focus >= 0){
+    const el = $("cl" + focus), box = $("clauses");
+    if(el && (el.offsetTop < box.scrollTop || el.offsetTop > box.scrollTop + box.clientHeight - 30))
+      box.scrollTop = el.offsetTop - box.clientHeight / 2;
+  }
+}
+function renderTrail(ev){
+  const byLevel = new Map();
+  for(const [lit, lvl, reason] of ev.trail){
+    if(!byLevel.has(lvl)) byLevel.set(lvl, []);
+    byLevel.get(lvl).push(reason < 0
+      ? `<span class="tchip dec">${assignText(lit)}</span>`
+      : `<span class="tchip prop">${assignText(lit)} <small>C${reason + 1}</small></span>`);
+  }
+  let html = "";
+  [...byLevel.keys()].sort((a, b) => a - b).forEach(l => {
+    html += `<div class="lvl"><span class="ln">${l === 0 ? "before any decision" : "after decision " + l}</span>${byLevel.get(l).join("")}</div>`;
+  });
+  $("trail").innerHTML = html || '<span class="muted">Nothing is assigned yet.</span>';
+  const model = $("model");
+  if(ev.type === "result-sat" || ev.type === "sat"){
+    const vals = valuesFrom(ev.trail);
+    const atoms = CNF.names.map((_, i) => i + 1).sort((a, b) => collator.compare(CNF.names[a-1], CNF.names[b-1]));
+    model.innerHTML = `<b>Model:</b> ` + atoms.map(a => {
+      const v = vals[a];
+      return v === 0 ? `<span class="lit">${esc(atomName(a))} = T or F</span>`
+                     : `<span class="lit ${v > 0 ? "t" : "f"}">${esc(atomName(a))} = ${v > 0 ? "T" : "F"}</span>`;
+    }).join(" ") + `<div class="muted" style="font-size:12.5px;margin-top:4px">“T or F”: this atom was never needed, so either value works.</div>`;
+    model.hidden = false;
+  } else model.hidden = true;
+}
+
+// ------------------------------------------------------------------ main render
+function render(){
+  if(!RUN) return;
+  const ev = RUN.events[step];
+  const [kind, text] = describe(ev);
+  $("kind").textContent = kind;
+  $("msg").innerHTML = text;
+  $("explain").className = "explain k-" + kindClass(ev);
+  $("stepno").textContent = `Step ${step} of ${RUN.events.length - 1}`;
+  $("counts").innerHTML = `decisions <b>${ev.stats.decisions}</b> · forced <b>${ev.stats.props}</b> · conflicts <b>${ev.stats.conflicts}</b>`;
+  $("slider").value = step;
+  const last = step === RUN.events.length - 1;
+  const badge = $("badge");
+  if(last){ badge.className = "badge " + (RUN.truncated ? "idle" : RUN.sat ? "sat" : "unsat"); badge.textContent = RUN.truncated ? "Stopped" : RUN.sat ? "SAT" : "UNSAT"; }
+  else { badge.className = "badge run"; badge.textContent = "Searching"; }
+  renderTree(ev);
+  renderClauses(ev, valuesFrom(ev.trail));
+  renderTrail(ev);
+  $("bPrev").disabled = $("bStart").disabled = step === 0;
+  $("bNext").disabled = $("bEnd").disabled = last;
+}
+
+// ------------------------------------------------------------------ controls
+function go(s){ if(!RUN) return; step = Math.max(0, Math.min(RUN.events.length - 1, s)); render(); if(step === RUN.events.length - 1) stop(); }
+function stop(){ if(timer){ clearInterval(timer); timer = null; } $("bPlay").textContent = "▶ Play"; }
+function play(){
+  if(!RUN) return;
+  if(timer){ stop(); return; }
+  if(step === RUN.events.length - 1) step = 0;
+  $("bPlay").textContent = "⏸ Pause";
+  go(step + 1);
+  timer = setInterval(() => go(step + 1), +$("speed").value);
+}
+$("speed").onchange = () => { if(timer){ clearInterval(timer); timer = setInterval(() => go(step + 1), +$("speed").value); } };
+$("bStart").onclick = () => { stop(); go(0); };
+$("bEnd").onclick = () => { stop(); go(RUN ? RUN.events.length - 1 : 0); };
+$("bPrev").onclick = () => { stop(); go(step - 1); };
+$("bNext").onclick = () => { stop(); go(step + 1); };
+$("bPlay").onclick = play;
+$("slider").oninput = e => { stop(); go(+e.target.value); };
+$("hideSat").onchange = render;
+document.addEventListener("keydown", e => {
+  if(["TEXTAREA", "INPUT", "SELECT"].includes(document.activeElement.tagName) || document.querySelector("dialog[open]")) return;
+  // a focused button keeps its own Space and Enter behaviour
+  if(document.activeElement.tagName === "BUTTON" && (e.key === " " || e.key === "Enter")) return;
+  if(e.key === "ArrowRight"){ stop(); go(step + 1); e.preventDefault(); }
+  else if(e.key === "ArrowLeft"){ stop(); go(step - 1); e.preventDefault(); }
+  else if(e.key === " "){ play(); e.preventDefault(); }
+  else if(e.key === "Home"){ stop(); go(0); e.preventDefault(); }
+  else if(e.key === "End"){ stop(); go(RUN ? RUN.events.length - 1 : 0); e.preventDefault(); }
+});
+
+let startup = true;
+function runFromInput(){
+  stop();
+  $("err").textContent = "";
+  try { CNF = parseCNF($("input").value); }
+  catch(e){ $("err").textContent = e.message; return; }
+  RUN = runDPLL(CNF, {order: $("order").value, first: $("first").value});
+  LAYOUT = layoutTree(RUN.nodes);
+  $("slider").max = RUN.events.length - 1;
+  $("treebox").scrollLeft = 0; $("treebox").scrollTop = 0;
+  step = 0; render();
+  if(!startup) showTab("Clauses");
+}
+$("runBtn").onclick = runFromInput;
+
+
+window.addEventListener("resize", () => { if(RUN) renderTree(RUN.events[step]); });
+
+// ------------------------------------------------------------------ tabs
+function showTab(name){
+  for(const t of ["Formula", "Clauses"]){
+    $("tab" + t).classList.toggle("on", t === name);
+    $("tab" + t).setAttribute("aria-selected", t === name);
+    $("p" + t).hidden = t !== name;
+  }
+}
+$("tabFormula").onclick = () => showTab("Formula");
+$("tabClauses").onclick = () => showTab("Clauses");
+showTab("Formula");
+
+// ------------------------------------------------------------------ theme and help
+function setTheme(t){
+  document.documentElement.setAttribute("data-theme", t);
+  $("themeBtn").textContent = t === "dark" ? "Light mode" : "Dark mode";
+  try { localStorage.setItem("dpll-theme", t); } catch(e){}
+}
+let savedTheme = null;
+try { savedTheme = localStorage.getItem("dpll-theme"); } catch(e){}
+setTheme(savedTheme || (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+$("themeBtn").onclick = () => setTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
+$("helpBtn").onclick = () => { stop(); $("help").showModal(); };
+$("helpClose").onclick = () => $("help").close();
+let savedSettings = null;
+$("setBtn").onclick = () => { stop(); savedSettings = [$("order").value, $("first").value]; $("settings").showModal(); };
+$("setCancel").onclick = () => { [$("order").value, $("first").value] = savedSettings; $("settings").close(); };
+$("settings").addEventListener("cancel", () => { [$("order").value, $("first").value] = savedSettings; });
+$("setApply").onclick = () => { $("settings").close(); if($("input").value.trim()) runFromInput(); };
+$("randOpen").onclick = () => { stop(); $("random").showModal(); };
+$("randCancel").onclick = () => $("random").close();
+
+// ------------------------------------------------------------------ examples
+function pigeons(p, h){
+  const x = (i, k) => `p${i}h${k}`, out = [];
+  for(let i = 1; i <= p; i++) out.push([...Array(h).keys()].map(k => x(i, k + 1)).join(" "));
+  for(let k = 1; k <= h; k++) for(let i = 1; i <= p; i++) for(let j = i + 1; j <= p; j++) out.push(`-${x(i, k)} -${x(j, k)}`);
+  return out.join("\n");
+}
+const PRESETS = {
+  worked: {label: "Theory notes §8.3: the worked example", order: "alpha", first: "F",
+    text: "# (p ∨ q) ∧ (p ∨ ¬q) ∧ (¬p ∨ r) ∧ (¬p ∨ ¬r ∨ s) ∧ (¬s ∨ t)\np q\np -q\n-p r\n-p -r s\n-s t"},
+  entail: {label: "Theory notes §2: checking an entailment (UNSAT)", order: "alpha", first: "T",
+    text: "# p → q, q → r ⊨ p → r holds exactly when these clauses are unsatisfiable\n-p q\n-q r\np\n-r"},
+  cnfex: {label: "Theory notes §3: a small CNF formula", order: "alpha", first: "T",
+    text: "# (p ∨ ¬q) ∧ (q ∨ r) ∧ ¬p\np -q\nq r\n-p"},
+  party: {label: "pysat.ipynb: the party example (DIMACS)", order: "alpha", first: "T",
+    text: "c party example\np cnf 3 4\n1 2 3 0\n-1 2 0\n-2 -3 0\n3 0"},
+  back: {label: "Several backtracks before a model (SAT)", order: "alpha", first: "T",
+    text: "q -r t\n-p q r\np -r -t\n-q -r s\nr -s -t\n-p -r\nq -s\n-s t\n-p -q -t\n-p r s\n-r -s t\n-p -t"},
+  php32: {label: "3 pigeons, 2 holes (UNSAT)", order: "alpha", first: "T", text: "# p1h2: pigeon 1 sits in hole 2\n" + pigeons(3, 2)},
+  php43: {label: "4 pigeons, 3 holes (UNSAT, bigger tree)", order: "alpha", first: "T", text: "# p1h2: pigeon 1 sits in hole 2\n" + pigeons(4, 3)},
+};
+for(const [k, p] of Object.entries(PRESETS)){
+  const o = document.createElement("option"); o.value = k; o.textContent = p.label; $("preset").appendChild(o);
+}
+$("preset").onchange = e => {
+  const p = PRESETS[e.target.value]; if(!p) return;
+  $("input").value = p.text; $("order").value = p.order; $("first").value = p.first;
+  runFromInput();
+};
+$("fileBtn").onclick = () => $("file").click();
+$("file").onchange = e => {
+  const f = e.target.files[0]; if(!f) return;
+  const reader = new FileReader();
+  reader.onload = () => { $("input").value = reader.result; $("preset").value = ""; runFromInput(); };
+  reader.readAsText(f);
+  e.target.value = "";
+};
+$("randBtn").onclick = () => {
+  const n = Math.max(3, Math.min(60, +$("rn").value || 10));
+  const m = Math.max(1, Math.min(400, +$("rm").value || 42));
+  const lines = [`c random formula: ${n} atoms, ${m} clauses`, `p cnf ${n} ${m}`];
+  for(let i = 0; i < m; i++){
+    const vars = new Set();
+    while(vars.size < 3) vars.add(1 + Math.floor(Math.random() * n));
+    lines.push([...vars].map(v => (Math.random() < 0.5 ? -v : v)).join(" ") + " 0");
+  }
+  $("input").value = lines.join("\n"); $("preset").value = "";
+  $("random").close();
+  runFromInput();
+};
+
+// start with the worked example from the notes
+$("preset").value = "worked";
+$("input").value = PRESETS.worked.text; $("order").value = "alpha"; $("first").value = "F";
+runFromInput();
+startup = false;
+</script>
+</body>
+</html>
